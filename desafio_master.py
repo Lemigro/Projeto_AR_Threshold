@@ -1,70 +1,75 @@
 import cv2
 import numpy as np
 
-print("A iniciar o Desafio Master... Aguarde!")
+print("Iniciando o Desafio Expert (Oculos e Coroa)...")
 
-# 1. Carregar o classificador de rostos
 caminho_cascade = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
 face_cascade = cv2.CascadeClassifier(caminho_cascade)
 
-# 2. Carregar a imagem do filtro (ex: óculos ou chapéu)
-# O cv2.IMREAD_UNCHANGED é obrigatório para carregar a transparência (Canal Alpha)
-filtro_img = cv2.imread('filtro.png', cv2.IMREAD_UNCHANGED)
+# Carrega os nossos dois assets perfeitos
+oculos_img = cv2.imread('assets/filtro.png', cv2.IMREAD_UNCHANGED)
+coroa_img = cv2.imread('assets/coroa.png', cv2.IMREAD_UNCHANGED)
 
-if filtro_img is None:
-    print("ERRO: Não encontrei o ficheiro 'filtro.png'.")
-    print("Certifique-se de que a imagem está na mesma pasta do código!")
+if oculos_img is None or coroa_img is None:
+    print("ERRO: Nao encontrei as imagens. Rode o criar_asset.py e o criar_coroa.py primeiro!")
     exit()
 
 cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+filtro_atual = 1
 
-print("Pressione a tecla 'q' para sair do programa.")
+print("CONTROLES: '1' para Oculos | '2' para Coroa | 'q' para Sair")
 
 while True:
     ret, frame = cap.read()
-    if not ret:
-        break
+    if not ret: break
 
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     faces = face_cascade.detectMultiScale(gray, scaleFactor=1.3, minNeighbors=5)
 
     for (x, y, w, h) in faces:
-        # Em vez de desenhar um retângulo, vamos colocar a nossa imagem!
+        if filtro_atual == 1:
+            # Lógica dos Óculos (Meio do rosto)
+            img_usada = oculos_img
+            largura_filtro = w
+            altura_filtro = int(largura_filtro * (img_usada.shape[0] / img_usada.shape[1]))
+            x_offset = x
+            y_offset = y + int(h / 3) 
+            
+        elif filtro_atual == 2:
+            # Lógica da Coroa (Em cima da cabeça)
+            img_usada = coroa_img
+            largura_filtro = int(w * 1.1) # Coroa um pouquinho mais larga que o rosto
+            altura_filtro = int(largura_filtro * (img_usada.shape[0] / img_usada.shape[1]))
+            
+            x_offset = x - int(w * 0.05)
+            # A mágica aqui: o Y (altura) menos a altura do filtro joga ela para cima da cabeça!
+            y_offset = y - int(altura_filtro * 0.8) 
+
+        filtro_redimensionado = cv2.resize(img_usada, (largura_filtro, altura_filtro))
         
-        # 1. Definir a largura do filtro igual à largura do rosto detectado
-        largura_filtro = w
-        
-        # 2. Calcular a altura proporcional para não distorcer a imagem
-        proporcao = filtro_img.shape[0] / filtro_img.shape[1]
-        altura_filtro = int(largura_filtro * proporcao)
-        
-        # 3. Redimensionar o filtro para o tamanho exato do rosto naquele momento
-        filtro_redimensionado = cv2.resize(filtro_img, (largura_filtro, altura_filtro))
-        
-        # 4. Definir onde o filtro vai ficar (Ex: para óculos, fica a um terço da altura do rosto)
-        # Se for um chapéu, podem mudar para: y_offset = y - altura_filtro
-        y_offset = y + int(h / 3) 
-        x_offset = x
-        
-        # 5. Lógica de sobreposição (Misturar a transparência do PNG com o vídeo)
         for i in range(altura_filtro):
             for j in range(largura_filtro):
-                # Verificar se o filtro não está a sair fora dos limites do ecrã
-                if y_offset + i < frame.shape[0] and x_offset + j < frame.shape[1]:
-                    # Ler o valor Alpha (transparência) do pixel
+                # O max(0, ...) garante que o programa não trave se a coroa sair pelo topo da tela
+                pos_y = y_offset + i
+                pos_x = x_offset + j
+                
+                if 0 <= pos_y < frame.shape[0] and 0 <= pos_x < frame.shape[1]:
                     alpha = filtro_redimensionado[i, j, 3] / 255.0
-                    
-                    # Se o pixel não for totalmente transparente, desenha-o por cima do vídeo
                     if alpha > 0:
-                        frame[y_offset + i, x_offset + j] = (
+                        frame[pos_y, pos_x] = (
                             alpha * filtro_redimensionado[i, j, 0:3] + 
-                            (1 - alpha) * frame[y_offset + i, x_offset + j]
+                            (1 - alpha) * frame[pos_y, pos_x]
                         )
 
-    cv2.imshow('Desafio Master: Filtro Interativo', frame)
+    nome_filtro = "Oculos" if filtro_atual == 1 else "Coroa"
+    cv2.putText(frame, f"Filtro: {nome_filtro} (Teclas 1 e 2)", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
 
-    if cv2.waitKey(1) & 0xFF == ord('q'):
-        break
+    cv2.imshow('Desafio Expert: Oculos e Coroa', frame)
+
+    tecla = cv2.waitKey(1) & 0xFF
+    if tecla == ord('q'): break
+    elif tecla == ord('1'): filtro_atual = 1
+    elif tecla == ord('2'): filtro_atual = 2
 
 cap.release()
 cv2.destroyAllWindows()
