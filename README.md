@@ -36,4 +36,4 @@ Criar uma aplicação simples utilizando Python e OpenCV para visualizar na prá
 * **Impacto da Iluminação:** Ambientes muito claros exigem limiares mais altos para separar objetos, enquanto ambientes escuros exigem limiares mais baixos.
 
 ---
-**Desenvolvido por:** [Seu Nome] e [Nome da sua Dupla]
+**Desenvolvido por:** Pedro H. A. Nascimento
